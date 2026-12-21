@@ -5,7 +5,7 @@
   },
   "panel": {
     "title": "MiMo 网页登录",
-    "subtitle": "用 aistudio.xiaomimimo.com 的登录态驱动 agent",
+    "subtitle": "用 mimo.mi.com 的登录态驱动 agent",
     "status": "登录状态",
     "loggedIn": "已登录",
     "loggedOut": "未登录",

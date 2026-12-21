@@ -21,12 +21,12 @@
 
 DSH（DeepSeek Harness）通过 `ctx.llm` 的 **provider 适配器**接入模型。本项目实现了 `mimo-web`
 这个 provider —— 它不调用小米官方 API，而是复用你**已登录的网页端**：会话、SSE 流式、图片上传、
-语音合成/识别，全部走 `aistudio.xiaomimimo.com` 的私有接口。
+语音合成/识别，全部走 `mimo.mi.com` 的私有接口。
 
 于是：**在模型选择器里选 `小米 MiMo 网页版`，就能用网页端额度跑 DSH 的 agent。**
 
 ```text
-DSH agent loop ──▶ ctx.llm ──▶ [mimo-web 适配器] ──▶ aistudio.xiaomimimo.com
+DSH agent loop ──▶ ctx.llm ──▶ [mimo-web 适配器] ──▶ mimo.mi.com
                                      │  ├─ Cookie 鉴权（serviceToken / userId / xiaomichatbot_ph）
                                      │  ├─ react/chat（SSE，v3 协议）
                                      │  ├─ resource/genUploadInfo → PUT → parse（图片）
@@ -479,7 +479,7 @@ dsh plugin --profile desktop remove dsh-mimo-web-login
 
 面板里嵌一个 `iframe` 直接打开登录页 —— **在你自己的浏览器里渲染**，服务器不需要任何浏览器。
 
-实测 `aistudio.xiaomimimo.com` **没有** `X-Frame-Options`，也没有 CSP `frame-ancestors`，可以直接嵌。
+实测 `mimo.mi.com` **没有** `X-Frame-Options`，也没有 CSP `frame-ancestors`，可以直接嵌。
 
 > ⚠️ 跨域 iframe 读不到 cookie（同源策略），所以登录后仍需手动取三个值。
 
@@ -489,7 +489,7 @@ dsh plugin --profile desktop remove dsh-mimo-web-login
 
 1. **点链接在新标签页打开登录页**
 2. **按 F12 取 cookie**
-   - **Firefox**：`存储` → Cookie → 点 `https://aistudio.xiaomimimo.com`
+   - **Firefox**：`存储` → Cookie → 点 `https://mimo.mi.com`
    - **Chrome / Edge**：`应用程式`(Application) → Cookie
    - 列表上**右键 → 全部复制**
 3. **粘进面板的文本框** —— 自动拆成三个值

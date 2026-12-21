@@ -267,6 +267,7 @@ export function apply(ctx, config = {}) {
                 hasServiceToken: Boolean(account?.serviceToken),
                 hasUserId: Boolean(account?.userId),
                 hasPh: Boolean(account?.xiaomichatbotPh),
+                hasSlh: Boolean(account?.slh),
                 // UltraSpeed 的独立凭据 —— 有它 ultra 模型才可用。
                 hasUltraPh: Boolean(account?.ultraspeedPh),
                 tokenLength: account?.serviceToken?.length ?? 0,
@@ -320,6 +321,7 @@ export function apply(ctx, config = {}) {
                   onProgress: pushProgress,
                   signal: abortController.signal,
                   timeoutMs: loginTimeoutMs(),
+                  loginBrowser: settings.loginBrowser || undefined,
                 })
                 pushProgress('已读到登录凭据，正在校验 …')
                 const client = new MimoClient(captured)
@@ -371,10 +373,12 @@ export function apply(ctx, config = {}) {
             const serviceToken = String(body?.serviceToken ?? '').trim()
             const userId = String(body?.userId ?? '').trim()
             const xiaomichatbotPh = String(body?.xiaomichatbotPh ?? '').trim()
+            const slh = String(body?.slh ?? '').trim()
             const missing = [
-              !serviceToken && 'xiaomichatbot_serviceToken',
+              !serviceToken && 'mimo-mi-st_serviceToken',
               !userId && 'userId',
-              !xiaomichatbotPh && 'xiaomichatbot_ph',
+              !xiaomichatbotPh && 'mimo-mi-st_ph',
+              !slh && 'mimo-mi-st_slh',
             ].filter(Boolean)
             if (missing.length > 0) {
               sendJson(res, 400, { ok: false, error: `缺少：${missing.join(' / ')}` })
@@ -384,10 +388,11 @@ export function apply(ctx, config = {}) {
               serviceToken: normalizeCookieValue(body?.serviceToken),
               userId: normalizeCookieValue(body?.userId),
               xiaomichatbotPh: normalizeCookieValue(body?.xiaomichatbotPh),
+              slh: normalizeCookieValue(body?.slh),
             })
             const verified = await client.whoami()
             const record = upsertAccount(
-              { serviceToken, userId, xiaomichatbotPh },
+              { serviceToken, userId, xiaomichatbotPh, slh },
               verified.ok
                 ? { verifiedAt: new Date().toISOString() }
                 : { lastError: { at: new Date().toISOString(), message: verified.error?.message ?? '校验未通过' } },

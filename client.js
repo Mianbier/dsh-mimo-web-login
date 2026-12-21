@@ -126,7 +126,7 @@ window.__ModuleLoader__.load({
      * 从一段 `k=v; k2=v2` 或 JSON 里拆出三个必需的 cookie。
      *
      * 为什么要这个：让用户去 DevTools 里一个个找、一个个复制，既慢又容易抄错 ——
-     * `serviceToken` 少了 `xiaomichatbot_` 前缀就是 401 的经典原因。
+     * `serviceToken` 少了 `mimo-mi-st_` 前缀就是 401 的经典原因。
      * 直接把整段 cookie 串粘进来，这里负责挑出正确的三个。
      *
      * 宽容处理几种真实粘法：
@@ -173,7 +173,7 @@ window.__ModuleLoader__.load({
       //   名称\t值\t域\t路径\t过期时间\t大小\tHttpOnly\tSecure\tSameSite
       // 每行一个 cookie，列之间是 \t。上面的 `=` 解析完全读不出来，所以单独处理：
       // 只要某行的第一列是已知 cookie 名，就把第二列当值。
-      if (pairs.size === 0 || !pairs.has('xiaomichatbot_serviceToken')) {
+      if (pairs.size === 0 || !pairs.has('mimo-mi-st_serviceToken')) {
         for (const line of text.split(/\r?\n/)) {
           const cols = line.split('\t')
           if (cols.length < 2) continue
@@ -199,9 +199,10 @@ window.__ModuleLoader__.load({
         return ''
       }
 
-      out.serviceToken = pick('xiaomichatbot_serviceToken', 'serviceToken')
+      out.serviceToken = pick('mimo-mi-st_serviceToken', 'serviceToken', 'xiaomichatbot_serviceToken')
       out.userId = pick('userId')
-      out.xiaomichatbotPh = pick('xiaomichatbot_ph')
+      out.xiaomichatbotPh = pick('mimo-mi-st_ph', 'xiaomichatbot_ph')
+      out.slh = pick('mimo-mi-st_slh')
       return out
     }
 
@@ -230,7 +231,7 @@ window.__ModuleLoader__.load({
     function AccountTab({ status, models, busy, act, reload }) {
       const [showToken, setShowToken] = useState(false)
       const [showFrame, setShowFrame] = useState(false)
-      const [form, setForm] = useState({ serviceToken: '', userId: '', xiaomichatbotPh: '' })
+      const [form, setForm] = useState({ serviceToken: '', userId: '', xiaomichatbotPh: '', slh: '' })
       const loginRunning = Boolean(status.login?.running)
       const account = status.account
       const loggedIn = Boolean(status.loggedIn)
@@ -292,7 +293,7 @@ window.__ModuleLoader__.load({
           const data = await jpost('/token', form)
           await reload()
           if (data?.ok) {
-            setForm({ serviceToken: '', userId: '', xiaomichatbotPh: '' })
+            setForm({ serviceToken: '', userId: '', xiaomichatbotPh: '', slh: '' })
             setShowToken(false)
             return data.verified
               ? { text: '已保存并校验通过。', tone: 'good' }
@@ -322,9 +323,10 @@ window.__ModuleLoader__.load({
                   : `${status.capabilities?.route ?? 'mimo-web'}（已载入，宿主无查询接口）`,
           }),
           h(Check, { ok: d.hasServiceToken, label: '凭据来源', value: loggedIn ? '浏览器登录捕获' : '（无）' }),
-          h(Check, { ok: d.hasServiceToken, label: 'xiaomichatbot_serviceToken', value: loggedIn ? `已捕获（${d.tokenLength} 字符）` : '未捕获' }),
+          h(Check, { ok: d.hasServiceToken, label: 'mimo-mi-st_serviceToken', value: loggedIn ? `已捕获（${d.tokenLength} 字符）` : '未捕获' }),
           h(Check, { ok: d.hasUserId, label: 'userId', value: loggedIn ? account.userId ?? '已捕获' : '未捕获' }),
-          h(Check, { ok: d.hasPh, label: 'xiaomichatbot_ph', value: d.hasPh ? '已捕获' : '未捕获' }),
+          h(Check, { ok: d.hasPh, label: 'mimo-mi-st_ph', value: d.hasPh ? '已捕获' : '未捕获' }),
+          h(Check, { ok: d.hasSlh, label: 'mimo-mi-st_slh', value: d.hasSlh ? '已捕获' : '未捕获' }),
           h(Check, {
             ok: loggedIn,
             label: 'UltraSpeed',
@@ -365,7 +367,7 @@ window.__ModuleLoader__.load({
               ? h('button', { 'data-mw-btn': '', type: 'button', disabled: busy, onClick: doCancel }, '取消登录')
               : null,
             // 没有 Chromium 系浏览器（或打不开窗口）时的兜底：用系统默认浏览器打开登录页。
-            // 这条路不读 cookie —— 用户登完自己粘三个值，任何浏览器都行。
+            // 这条路不读 cookie —— 用户登完自己粘四个值，任何浏览器都行。
             h(
               'button',
               {
@@ -412,11 +414,11 @@ window.__ModuleLoader__.load({
           //   但**你的浏览器**就在手上 —— 把登录页嵌进面板，你在里面正常登录即可，
           //   服务器完全不参与渲染。
           //
-          // 实测 aistudio.xiaomimimo.com **没有** `X-Frame-Options` 也没有 CSP
+          // 实测 mimo.mi.com **没有** `X-Frame-Options` 也没有 CSP
           // `frame-ancestors`，所以可以直接嵌。
           //
           // ⚠️ 跨域 iframe 里**读不到** cookie（同源策略）。所以流程是：
-          //   ① 在这里登录 → ② 用旁边的「存储」面板或 Console 把三个值取出来 → ③ 粘到下面。
+          //   ① 在这里登录 → ② 用旁边的「存储」面板或 Console 把四个值取出来 → ③ 粘到下面。
           //   想跳过这一步就得靠 DSH 的 guest 浏览器（另一条路）。
           showFrame
             ? h(
@@ -426,12 +428,12 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { 'data-mw-note': '' },
-                  '在下面这个窗口里登录小米账号。登录完成后，按 F12 → 「存储」→「Cookie」→ 选 aistudio.xiaomimimo.com，' +
-                    '复制 xiaomichatbot_serviceToken / userId / xiaomichatbot_ph 三个值，粘到底下的输入框。' +
+                  '在下面这个窗口里登录小米账号。登录完成后，按 F12 → 「存储」→「Cookie」→ 选 mimo.mi.com，' +
+                    '复制 mimo-mi-st_serviceToken / userId / mimo-mi-st_ph 三个值，粘到底下的输入框。' +
                     '（跨域限制导致面板读不到 iframe 里的 cookie，这一步只能手动。）',
                 ),
                 h('iframe', {
-                  src: 'https://aistudio.xiaomimimo.com/#/c',
+                  src: 'https://mimo.mi.com/#/c',
                   title: 'MiMo 登录页',
                   style: {
                     width: '100%',
@@ -450,7 +452,7 @@ window.__ModuleLoader__.load({
                     'a',
                     {
                       'data-mw-btn': '',
-                      href: 'https://aistudio.xiaomimimo.com/#/c',
+                      href: 'https://mimo.mi.com/#/c',
                       target: '_blank',
                       rel: 'noreferrer noopener',
                       style: { textDecoration: 'none', display: 'inline-block' },
@@ -505,7 +507,7 @@ window.__ModuleLoader__.load({
                   'a',
                   {
                     'data-mw-btn': '',
-                    href: 'https://aistudio.xiaomimimo.com/#/c',
+                    href: 'https://mimo.mi.com/#/c',
                     target: '_blank',
                     rel: 'noreferrer noopener',
                     style: { textDecoration: 'none', display: 'inline-block' },
@@ -516,7 +518,7 @@ window.__ModuleLoader__.load({
                   'a',
                   {
                     'data-mw-btn': '',
-                    href: 'https://aistudio.xiaomimimo.com/#/ultra',
+                    href: 'https://mimo.mi.com/#/ultra',
                     target: '_blank',
                     rel: 'noreferrer noopener',
                     style: { textDecoration: 'none', display: 'inline-block' },
@@ -532,7 +534,7 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { 'data-mw-note': '', style: { marginLeft: 12 } },
-                '· **Firefox（你在用的这个）**：F12 → 顶部那排标签找「存储」→ 左侧「Cookie」→ 点 https://aistudio.xiaomimimo.com',
+                '· **Firefox（你在用的这个）**：F12 → 顶部那排标签找「存储」→ 左侧「Cookie」→ 点 https://mimo.mi.com',
               ),
               h(
                 'div',
@@ -542,21 +544,22 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { 'data-mw-note': '', style: { marginLeft: 12 } },
-                '右侧会出现一个表格，找这三行，点「值」那一格全选复制：',
+                '右侧会出现一个表格，找这四行，点「值」那一格全选复制：',
               ),
-              h('div', { 'data-mw-note': '', 'data-mw-mono': '' }, 'xiaomichatbot_serviceToken（最长，带 + / =）'),
+              h('div', { 'data-mw-note': '', 'data-mw-mono': '' }, 'mimo-mi-st_serviceToken（最长，带 + / =）'),
               h('div', { 'data-mw-note': '', 'data-mw-mono': '' }, 'userId（纯数字）'),
-              h('div', { 'data-mw-note': '', 'data-mw-mono': '' }, 'xiaomichatbot_ph（短，末尾常有 ==）'),
+              h('div', { 'data-mw-note': '', 'data-mw-mono': '' }, 'mimo-mi-st_ph（短，末尾常有 ==）'),
+              h('div', { 'data-mw-note': '', 'data-mw-mono': '' }, 'mimo-mi-st_slh（短，常和 ph 相邻）'),
               h(
                 'div',
                 { 'data-mw-note': '' },
-                '⚠️ `xiaomichatbot_serviceToken` 通常是 **HttpOnly** —— Console 里 `document.cookie` 看不到它，' +
+                '⚠️ `mimo-mi-st_serviceToken` 通常是 **HttpOnly** —— Console 里 `document.cookie` 看不到它，' +
                   '所以必须走「存储」面板（Firefox 的 Console 也看不到，别在那儿找）。',
               ),
               h(
                 'div',
                 { 'data-mw-note': '' },
-                '💡 Firefox 的表格支持多选：按住 Ctrl 点三行 → 右键「复制」→ 直接粘到下面的大框，会一起拆开。',
+                '💡 Firefox 的表格支持多选：按住 Ctrl 点四行 → 右键「复制」→ 直接粘到下面的大框，会一起拆开。',
               ),
               h(
                 'div',
@@ -585,24 +588,25 @@ window.__ModuleLoader__.load({
                 },
               }, `JSON.stringify(Object.fromEntries(
   document.cookie.split('; ').map(s => s.split('='))
-    .filter(([k]) => /xiaomichatbot_|^userId$/.test(k))
-    .map(([k, ...v]) => [k, v.join('=')]), null, 1)`),
+    .filter(([k]) => /mimo-mi-st_|xiaomichatbot_|userId$/.test(k))
+    .map(([k, ...v]) => [k, v.join('=')]), null, 2)`),
               h(
                 'div',
                 { 'data-mw-note': '' },
-                '④ 把整段 cookie 粘到下面的框里（会自动拆成三个值），或者直接逐个填：',
+                '④ 把整段 cookie 粘到下面的框里（会自动拆成四个值），或者直接逐个填：',
               ),
               // 三个输入框保留"手填"能力：手改时清掉 rawCookies，
               // 免得和大文本框的解析结果互相覆盖。
-              h('input', { 'data-mw-input': '', placeholder: 'xiaomichatbot_serviceToken', value: form.serviceToken, onChange: (e) => setForm((p) => ({ ...p, serviceToken: e.target.value, rawCookies: undefined })) }),
+              h('input', { 'data-mw-input': '', placeholder: 'mimo-mi-st_serviceToken', value: form.serviceToken, onChange: (e) => setForm((p) => ({ ...p, serviceToken: e.target.value, rawCookies: undefined })) }),
               h('input', { 'data-mw-input': '', placeholder: 'userId（纯数字）', value: form.userId, onChange: (e) => setForm((p) => ({ ...p, userId: e.target.value, rawCookies: undefined })) }),
-              h('input', { 'data-mw-input': '', placeholder: 'xiaomichatbot_ph', value: form.xiaomichatbotPh, onChange: (e) => setForm((p) => ({ ...p, xiaomichatbotPh: e.target.value, rawCookies: undefined })) }),
+              h('input', { 'data-mw-input': '', placeholder: 'mimo-mi-st_ph', value: form.xiaomichatbotPh, onChange: (e) => setForm((p) => ({ ...p, xiaomichatbotPh: e.target.value, rawCookies: undefined })) }),
+              h('input', { 'data-mw-input': '', placeholder: 'mimo-mi-st_slh', value: form.slh, onChange: (e) => setForm((p) => ({ ...p, slh: e.target.value, rawCookies: undefined })) }),
               h(
                 'div',
                 { 'data-mw-row': '' },
                 h(
                   'button',
-                  { 'data-mw-btn': '', 'data-primary': '', type: 'button', disabled: busy || !form.serviceToken || !form.userId || !form.xiaomichatbotPh, onClick: doToken },
+                  { 'data-mw-btn': '', 'data-primary': '', type: 'button', disabled: busy || !form.serviceToken || !form.userId || !form.xiaomichatbotPh || !form.slh, onClick: doToken },
                   '保存并校验',
                 ),
                 // 🔴 不要用 `navigator.clipboard.readText()`：
@@ -614,7 +618,7 @@ window.__ModuleLoader__.load({
                 h('textarea', {
                   'data-mw-input': '',
                   rows: 3,
-                  placeholder: '把整段 cookie 粘到这里，会自动拆成下面三个值。\n例如：xiaomichatbot_serviceToken=xxx; userId=123; xiaomichatbot_ph=yyy',
+                  placeholder: '把整段 cookie 粘到这里，会自动拆成下面四个值。\n例如：mimo-mi-st_serviceToken=xxx; userId=123; mimo-mi-st_ph=yyy; mimo-mi-st_slh=zzz',
                   value: form.rawCookies ?? '',
                   style: { width: '100%', resize: 'vertical', fontFamily: 'inherit', fontSize: 12 },
                   onChange: (e) => {
@@ -626,6 +630,7 @@ window.__ModuleLoader__.load({
                       serviceToken: parsed.serviceToken || '',
                       userId: parsed.userId || '',
                       xiaomichatbotPh: parsed.xiaomichatbotPh || '',
+                      slh: parsed.slh || '',
                     }))
                   },
                 }),
@@ -635,9 +640,9 @@ window.__ModuleLoader__.load({
                       { 'data-mw-note': '' },
                       (() => {
                         const parsed = parseCookieString(form.rawCookies)
-                        const got = [parsed.serviceToken && 'serviceToken', parsed.userId && 'userId', parsed.xiaomichatbotPh && 'ph'].filter(Boolean)
-                        return got.length === 3
-                          ? `✓ 已识别全部三个（${got.join(' / ')}）`
+                        const got = [parsed.serviceToken && 'serviceToken', parsed.userId && 'userId', parsed.xiaomichatbotPh && 'ph', parsed.slh && 'slh'].filter(Boolean)
+                        return got.length === 4
+                          ? `✓ 已识别全部四个（${got.join(' / ')}）`
                           : `⚠️ 只识别到：${got.length ? got.join(' / ') : '无'} —— 检查是否漏了某个 cookie`
                       })(),
                     )
@@ -1049,6 +1054,33 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { 'data-mw-card': '' },
+          h('div', { 'data-mw-card-title': '' }, '登录窗口浏览器'),
+          h(
+            'div',
+            { 'data-mw-row': '' },
+            h('span', { 'data-mw-k': '' }, '浏览器可执行文件'),
+            h('input', {
+              'data-mw-input': '',
+              type: 'text',
+              placeholder: '留空＝自动查找系统默认浏览器（Edge / Chrome / Chromium / Vivaldi）',
+              defaultValue: settings.loginBrowser ?? '',
+              disabled: busy,
+              style: { flex: '1 1 320px' },
+              onBlur: (event) => {
+                const value = String(event.target.value)
+                if (value !== (settings.loginBrowser ?? '')) save({ loginBrowser: value })
+              },
+            }),
+            h(
+              'span',
+              { 'data-mw-note': '' },
+              '例如 C:\\\\Soft\\\\Vivaldi\\\\Z_Exe\\\\Vivaldi.exe。改完后下次「浏览器窗口登录」会用这个浏览器打开登录页。',
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { 'data-mw-card': '' },
           h('div', { 'data-mw-card-title': '' }, '恢复默认'),
           h(
             'div',
@@ -1088,7 +1120,7 @@ window.__ModuleLoader__.load({
           'div',
           { 'data-mw-card': '' },
           h('div', { 'data-mw-card-title': '' }, '它是怎么工作的'),
-          h('div', { 'data-mw-note': '' }, '本插件是一个「网页端私有接口的非官方客户端」：它自己构造请求发给 aistudio.xiaomimimo.com，中间没有转发层、也不需要额外跑服务。'),
+          h('div', { 'data-mw-note': '' }, '本插件是一个「网页端私有接口的非官方客户端」：它自己构造请求发给 mimo.mi.com，中间没有转发层、也不需要额外跑服务。'),
           h('div', { 'data-mw-note': '' }, '登录只在第一次发生：开一个独立 profile 的浏览器窗口，读一次 Cookie，然后关掉 —— 之后插件自己发请求，浏览器不用一直开着。'),
           h('div', { 'data-mw-note': '' }, 'MiMo 没有 PoW、没有请求签名、没有验证码；鉴权就是那三个 Cookie。'),
         ),
@@ -1228,7 +1260,7 @@ window.__ModuleLoader__.load({
           status.account?.lastError ? h(Pill, { tone: 'bad' }, '需重新登录') : null,
           busy ? h('span', { 'data-mw-note': '' }, busy === 'login' ? '登录进行中…' : '处理中…') : null,
         ),
-        h('div', { 'data-mw-note': '' }, '用 aistudio.xiaomimimo.com 网页端的登录态驱动 DSH agent，不需要 API Key。'),
+        h('div', { 'data-mw-note': '' }, '用 mimo.mi.com 网页端的登录态驱动 DSH agent，不需要 API Key。'),
         msg.text
           ? h('div', { 'data-mw-msg': '', ...(msg.tone ? { [`data-${msg.tone}`]: '' } : {}) }, msg.text)
           : null,
@@ -1256,7 +1288,7 @@ window.__ModuleLoader__.load({
     // ── 内置浏览器（「网页版」页签）────────────────────────────────────
     //
     // 照搬 dsh-deepseek-web-login 的做法：用 DSH 自带的 Chromium guest
-    // （Electron `<webview>`），把 aistudio.xiaomimimo.com 真正跑起来。
+    // （Electron `<webview>`），把 mimo.mi.com 真正跑起来。
     //
     // 它的价值：网页端把它当"一个真人开着的页面"，比纯 HTTP 请求更像人。
     // **它不参与发消息** —— 发送仍走 adapter 的网络通路，这里只是让站点活着。
@@ -1266,7 +1298,7 @@ window.__ModuleLoader__.load({
     //   2. `partition` 必须等于 `acquire()` 返回的那个
     //   3. bridge 只在**主窗口主 frame** 上（`globalThis.dshDesktop.browser`，
     //      protocolVersion === 1）
-    const SITE_URL = 'https://aistudio.xiaomimimo.com/'
+    const SITE_URL = 'https://mimo.mi.com/'
 
     /** 取内置浏览器 bridge；没有就返回 undefined（降级，不让插件崩）。 */
     function browserBridge() {
@@ -1419,7 +1451,7 @@ window.__ModuleLoader__.load({
           h(
             'div',
             { 'data-mw-note': '' },
-            '这是 DSH 自带的 Chromium 页面，直接打开 aistudio.xiaomimimo.com。' +
+            '这是 DSH 自带的 Chromium 页面，直接打开 mimo.mi.com。' +
               '它让网页端看到"有一个真人开着的页面"，比纯请求更像人；**发消息仍走插件的网络通路**，这里的对话不会回显到 DSH。',
           ),
           state.note ? h('div', { 'data-mw-msg': '', 'data-warn': '' }, state.note) : null,
