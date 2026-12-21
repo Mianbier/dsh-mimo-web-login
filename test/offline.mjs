@@ -470,10 +470,10 @@ const AUTH = { serviceToken: 'tok-1234567890', userId: '42', xiaomichatbotPh: 'p
 await testAsync('Cookie 头包含三个字段（名字与真实站点一致）', async () => {
   const client = new MimoClient(AUTH)
   const cookie = client.cookieHeader()
-  // ⚠️ 真实 cookie 名是 xiaomichatbot_serviceToken，不是 serviceToken
-  assert.ok(cookie.includes('xiaomichatbot_serviceToken=tok-1234567890'), `实际：${cookie}`)
+  // ⚠️ 真实 cookie 名是 mimo-mi-st_serviceToken，不是 serviceToken
+  assert.ok(cookie.includes('mimo-mi-st_serviceToken=tok-1234567890'), `实际：${cookie}`)
   assert.ok(cookie.includes('userId=42'))
-  assert.ok(cookie.includes('xiaomichatbot_ph=ph-abc'))
+  assert.ok(cookie.includes('mimo-mi-st_ph=ph-abc'))
   // 反向断言：绝不能发出裸的 serviceToken=，服务端不认这个名字
   assert.ok(!/(^|; )serviceToken=/.test(cookie), '不应该发出裸 serviceToken')
 })
@@ -484,14 +484,14 @@ await testAsync('Cookie 头包含三个字段（名字与真实站点一致）',
  * 三个 cookie 永远凑不齐 → 登录窗口干等到超时 → 账号库永远是空的。
  */
 await testAsync('REQUIRED_COOKIES 与真实站点的 cookie 名一致', async () => {
-  assert.deepEqual(REQUIRED_COOKIES.slice().sort(), ['userId', 'xiaomichatbot_ph', 'xiaomichatbot_serviceToken'].sort())
-  assert.ok(REQUIRED_COOKIES.includes('xiaomichatbot_serviceToken'), 'serviceToken 必须带 xiaomichatbot_ 前缀')
+  assert.deepEqual(REQUIRED_COOKIES.slice().sort(), ['userId', 'mimo-mi-st_ph', 'mimo-mi-st_serviceToken', 'mimo-mi-st_slh'].sort())
+  assert.ok(REQUIRED_COOKIES.includes('mimo-mi-st_serviceToken'), 'serviceToken 必须带 mimo-mi-st_ 前缀')
   assert.ok(!REQUIRED_COOKIES.includes('serviceToken'), '不能只写裸 serviceToken')
 })
 
 await testAsync('登录地址落在对话页 #/c', async () => {
   assert.ok(LOGIN_URL.endsWith('/#/c'), `实际：${LOGIN_URL}`)
-  assert.ok(LOGIN_URL.startsWith('https://aistudio.xiaomimimo.com/'), '域名必须是 aistudio.xiaomimimo.com')
+  assert.ok(LOGIN_URL.startsWith('https://mimo.mi.com/'), '域名必须是 mimo.mi.com')
 })
 
 /**
@@ -521,23 +521,23 @@ await testAsync('MimoClient 发出的 cookie 不带引号', async () => {
   })
   const cookie = client.cookieHeader()
   assert.ok(!cookie.includes('"'), `cookie 里还有引号：${cookie}`)
-  assert.ok(cookie.includes('xiaomichatbot_serviceToken=/vjQa88JU='), `实际：${cookie}`)
+  assert.ok(cookie.includes('mimo-mi-st_serviceToken=/vjQa88JU='), `实际：${cookie}`)
   assert.ok(cookie.includes('userId=123456789'))
-  assert.ok(cookie.includes('xiaomichatbot_ph=YXprTE+AX1TkzI4SE/35QA=='))
+  assert.ok(cookie.includes('mimo-mi-st_ph=YXprTE+AX1TkzI4SE/35QA=='))
 })
 
 await testAsync('URL 上的 ph 查询参数也不带引号', async () => {
   const client = new MimoClient({ serviceToken: 'tok', userId: '1', xiaomichatbotPh: '"YXpr=="' })
   const url = client.url('/open-apis/react/chat')
   assert.ok(!url.includes('%22'), `URL 里还有 %22：${url}`)
-  assert.ok(url.includes('xiaomichatbot_ph=YXpr%3D%3D'), `实际：${url}`)
+  assert.ok(url.includes('mimo-mi-st_ph=YXpr%3D%3D'), `实际：${url}`)
 })
 
 await testAsync('URL 带 xiaomichatbot_ph 查询参数', async () => {
   const client = new MimoClient(AUTH)
   const url = client.url('/open-apis/react/chat')
   assert.ok(url.startsWith(ORIGIN))
-  assert.ok(url.includes('xiaomichatbot_ph=ph-abc'))
+  assert.ok(url.includes('mimo-mi-st_ph=ph-abc'))
 })
 
 await testAsync('SSE 解析：正文 + 思考 + usage + finish', async () => {
@@ -703,7 +703,7 @@ await testAsync('请求体形状符合 SPA 的 payload builder', async () => {
   assert.equal(captured.body.msgId.length, 32)
   assert.equal(captured.body.conversationId.length, 32)
   assert.ok(Array.isArray(captured.body.multiMedias))
-  assert.ok(captured.headers.cookie.includes('xiaomichatbot_serviceToken='), `实际：${captured.headers.cookie}`)
+  assert.ok(captured.headers.cookie.includes('mimo-mi-st_serviceToken='), `实际：${captured.headers.cookie}`)
   // 不能有这些（SPA 从不发）
   assert.equal(captured.body.attachments, undefined)
   assert.equal(captured.body.modelConfig.reasoning_effort, undefined)
@@ -897,14 +897,14 @@ await testAsync('发消息前会登记会话，让官网左栏能实时看到', 
  * UltraSpeed 是**独立部署**。
  *
  * ⚠️ 断言值是用 CDP 抓真实请求核对过的（2026-11 实测）：
- *   `POST /fastchat/open-apis/bot/chat?xiaomichatbot_ph=<ph>`
- *   cookie 还是那三个：xiaomichatbot_serviceToken / userId / xiaomichatbot_ph
+ *   `POST /fastchat/open-apis/bot/chat?mimo-mi-st_ph=<ph>`
+ *   cookie 还是那三个：mimo-mi-st_serviceToken / userId / mimo-mi-st_ph
  *
  * 反直觉的点：SPA 源码里虽然写着 `{ultra: "ultraspeed_ph"}`，但浏览器里
- * **没有** `ultraspeed_ph` 这个 cookie，查询参数也仍叫 `xiaomichatbot_ph`。
+ * **没有** `ultraspeed_ph` 这个 cookie，查询参数也仍叫 `mimo-mi-st_ph`。
  * 早先照字面量去用，结果必然 401。这个测试就是锁住"抓包事实"。
  */
-await testAsync('UltraSpeed 模型走 /fastchat 路径，但 ph 仍用 xiaomichatbot_ph', async () => {
+await testAsync('UltraSpeed 模型走 /fastchat 路径，但 ph 仍用 mimo-mi-st_ph', async () => {
   const { createAdapter, isFastchatModel } = await import('../lib/adapter.js')
   assert.equal(isFastchatModel('mimo-v2.6-pro-ultraspeed-studio'), true)
   assert.equal(isFastchatModel('mimo-v2.6-pro'), false)
@@ -943,9 +943,9 @@ await testAsync('UltraSpeed 模型走 /fastchat 路径，但 ph 仍用 xiaomicha
   assert.ok(capturedUrl.includes('/fastchat/open-apis/bot/chat'), `UltraSpeed 应走 fastchat 的 v2 端点，实际 ${capturedUrl}`)
   assert.ok(!capturedUrl.includes('/fastchat/open-apis/react/chat'), 'fastchat 下没有 react/chat（那条是 404）')
   // 抓包事实：ph 参数名没变
-  assert.ok(capturedUrl.includes('xiaomichatbot_ph=ph-normal'), `ph 参数名应仍是 xiaomichatbot_ph，实际 ${capturedUrl}`)
+  assert.ok(capturedUrl.includes('mimo-mi-st_ph=ph-normal'), `ph 参数名应仍是 mimo-mi-st_ph，实际 ${capturedUrl}`)
   assert.ok(!capturedUrl.includes('ultraspeed_ph'), '不该用 ultraspeed_ph（浏览器里没这个 cookie）')
-  assert.ok(capturedCookie.includes('xiaomichatbot_ph=ph-normal'), `cookie 应带 xiaomichatbot_ph，实际 ${capturedCookie}`)
+  assert.ok(capturedCookie.includes('mimo-mi-st_ph=ph-normal'), `cookie 应带 mimo-mi-st_ph，实际 ${capturedCookie}`)
   assert.ok(!capturedCookie.includes('ultraspeed_ph'), '不该发 ultraspeed_ph')
 })
 

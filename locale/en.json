@@ -5,7 +5,7 @@
   },
   "panel": {
     "title": "MiMo Web Login",
-    "subtitle": "Use your aistudio.xiaomimimo.com session to drive the agent",
+    "subtitle": "Use your mimo.mi.com session to drive the agent",
     "status": "Login status",
     "loggedIn": "Signed in",
     "loggedOut": "Not signed in",
